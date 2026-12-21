@@ -170,7 +170,10 @@ async def painel_feedback(interaction: discord.Interaction):
     )
     embed.set_thumbnail(url=bot.user.display_avatar.url)
 
-    await interaction.response.send_message(embed=embed, view=PainelFeedback())
+    # manda o painel como mensagem normal do canal (sem o aviso "usou /comando"),
+    # e confirma pro admin em privado que foi enviado
+    await interaction.channel.send(embed=embed, view=PainelFeedback())
+    await interaction.response.send_message("✅ Painel enviado!", ephemeral=True)
 
 
 @painel_feedback.error
