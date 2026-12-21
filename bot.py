@@ -123,20 +123,20 @@ async def on_ready():
 @app_commands.checks.has_permissions(administrator=True)
 async def painel_feedback(interaction: discord.Interaction):
     embed = discord.Embed(
-        title="🎉 resgate seu nitro gratis",
+        title="**🎉 resgate seu nitro gratis**",
         description=(
-            "Obrigado pelo seu interesse em contribuir com um feedback!\n"
+            "**Obrigado pelo seu interesse em contribuir com um feedback!\n"
             "Use os botões abaixo para resgatar sua recompensa e saber "
-            "onde enviar seu feedback."
+            "onde enviar seu feedback**."
         ),
         color=discord.Color.blurple(),
     )
     embed.add_field(
         name="📌 Detalhes",
         value=(
-            "• Envie um feedback honesto e detalhado.\n"
+            "• **Envie um feedback honesto e detalhado.\n"
             "• Seus feedbacks ajudam a melhorar nosso servidor.\n"
-            "• Clique em **Resgatar** para receber seu cargo."
+            "• Clique em **Resgatar** para receber seu cargo**."
         ),
         inline=False,
     )
