@@ -157,7 +157,6 @@ async def painel_feedback(interaction: discord.Interaction):
             "> Obrigado pelo seu interesse em contribuir com um feedback!\n"
             "> Use os botões abaixo para enviar seu feedback e resgatar sua recompensa."
         ),
-        color=discord.Color.blurple(),
     )
     embed.add_field(
         name="📌 Detalhes",
@@ -169,6 +168,7 @@ async def painel_feedback(interaction: discord.Interaction):
         ),
         inline=False,
     )
+    embed.set_thumbnail(url=bot.user.display_avatar.url)
 
     await interaction.response.send_message(embed=embed, view=PainelFeedback())
 
