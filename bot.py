@@ -1,10 +1,13 @@
+"""
 Bot de Discord - Feedback com recompensa por botão
 
 Funcionalidade:
 - Envia uma mensagem (embed) com dois botões:
-    1) "Resgatar"          -> dá automaticamente um cargo (role) ao usuário que clicar
+    1) "Resgatar"          -> abre um formulário (modal) pedindo o feedback;
+                              só depois de enviado, o usuário recebe automaticamente
+                              um cargo (role) como recompensa
     2) "Feedbacks Válidos" -> responde (de forma privada/ephemeral) apontando o
-                              canal onde a pessoa deve enviar o feedback
+                              canal onde os feedbacks enviados ficam registrados
 
 Como configurar:
 1. Crie um arquivo ".env" (veja ".env.example") com seu token do bot.
@@ -30,16 +33,73 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN")
 
-# ID do cargo que será dado automaticamente ao clicar em "Resgatar"
+# ID do cargo que será dado automaticamente após o envio do feedback
 CARGO_ID = int(os.getenv("CARGO_ID", "0"))
 
-# ID do canal que será indicado no botão "Feedbacks Válidos"
+# ID do canal onde os feedbacks enviados pelo formulário serão registrados
 CANAL_FEEDBACK_ID = int(os.getenv("CANAL_FEEDBACK_ID", "0"))
 
 intents = discord.Intents.default()
 intents.members = True  # necessário para atribuir cargos
 
 bot = commands.Bot(command_prefix="!", intents=intents)
+
+
+class FeedbackModal(discord.ui.Modal, title="Enviar Feedback"):
+    feedback = discord.ui.TextInput(
+        label="Seu feedback",
+        style=discord.TextStyle.paragraph,
+        placeholder="Conte o que você achou, sugestões, problemas encontrados...",
+        required=True,
+        max_length=1000,
+    )
+
+    async def on_submit(self, interaction: discord.Interaction):
+        cargo = interaction.guild.get_role(CARGO_ID)
+
+        if cargo is None:
+            await interaction.response.send_message(
+                "⚠️ O cargo de recompensa não está configurado corretamente. "
+                "Avise um administrador.",
+                ephemeral=True,
+            )
+            return
+
+        # registra o feedback no canal configurado, se existir
+        canal = interaction.guild.get_channel(CANAL_FEEDBACK_ID)
+        if canal is not None:
+            log_embed = discord.Embed(
+                title="📋 Novo feedback recebido",
+                description=self.feedback.value,
+                color=discord.Color.blurple(),
+            )
+            log_embed.set_author(
+                name=str(interaction.user),
+                icon_url=interaction.user.display_avatar.url,
+            )
+            await canal.send(embed=log_embed)
+
+        if cargo in interaction.user.roles:
+            await interaction.response.send_message(
+                "Obrigado pelo feedback! Você já tinha resgatado essa recompensa antes. ✅",
+                ephemeral=True,
+            )
+            return
+
+        try:
+            await interaction.user.add_roles(cargo, reason="Feedback enviado via painel")
+        except discord.Forbidden:
+            await interaction.response.send_message(
+                "✅ Feedback recebido! Porém não consegui te dar o cargo automaticamente "
+                "(avise um administrador — o cargo do bot precisa estar acima do cargo de recompensa).",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            f"🎉 Obrigado pelo feedback! Você recebeu o cargo {cargo.mention}.",
+            ephemeral=True,
+        )
 
 
 class PainelFeedback(discord.ui.View):
@@ -54,37 +114,7 @@ class PainelFeedback(discord.ui.View):
         custom_id="painel_feedback:resgatar",
     )
     async def resgatar(self, interaction: discord.Interaction, button: discord.ui.Button):
-        cargo = interaction.guild.get_role(CARGO_ID)
-
-        if cargo is None:
-            await interaction.response.send_message(
-                "⚠️ O cargo de recompensa não está configurado corretamente. "
-                "Avise um administrador.",
-                ephemeral=True,
-            )
-            return
-
-        if cargo in interaction.user.roles:
-            await interaction.response.send_message(
-                "Você já resgatou essa recompensa anteriormente! ✅",
-                ephemeral=True,
-            )
-            return
-
-        try:
-            await interaction.user.add_roles(cargo, reason="Resgate via painel de feedback")
-        except discord.Forbidden:
-            await interaction.response.send_message(
-                "⚠️ Não tenho permissão para te dar esse cargo. "
-                "Avise um administrador (o cargo do bot precisa estar acima do cargo de recompensa).",
-                ephemeral=True,
-            )
-            return
-
-        await interaction.response.send_message(
-            f"🎉 Recompensa resgatada! Você recebeu o cargo {cargo.mention}.",
-            ephemeral=True,
-        )
+        await interaction.response.send_modal(FeedbackModal())
 
     @discord.ui.button(
         label="Feedbacks Válidos",
@@ -104,7 +134,7 @@ class PainelFeedback(discord.ui.View):
             return
 
         await interaction.response.send_message(
-            f"📋 Envie seu feedback em {canal.mention}!",
+            f"📋 Os feedbacks enviados ficam registrados em {canal.mention}!",
             ephemeral=True,
         )
 
@@ -122,20 +152,20 @@ async def on_ready():
 @app_commands.checks.has_permissions(administrator=True)
 async def painel_feedback(interaction: discord.Interaction):
     embed = discord.Embed(
-        title="**🎉 resgate seu nitro gratis**",
+        title="📣 Deixe seu feedback",
         description=(
-            "**Obrigado pelo seu interesse em contribuir com um feedback!\n"
-            "Use os botões abaixo para resgatar sua recompensa e saber "
-            "onde enviar seu feedback**."
+            "> Obrigado pelo seu interesse em contribuir com um feedback!\n"
+            "> Use os botões abaixo para enviar seu feedback e resgatar sua recompensa."
         ),
         color=discord.Color.blurple(),
     )
     embed.add_field(
         name="📌 Detalhes",
         value=(
-            "• **Envie um feedback honesto e detalhado.\n"
+            "• Envie um feedback honesto e detalhado.\n"
             "• Seus feedbacks ajudam a melhorar nosso servidor.\n"
-            "• Clique em **Resgatar** para receber seu cargo**."
+            "• Clique em **Resgatar** para abrir o formulário — a recompensa "
+            "é liberada automaticamente após o envio."
         ),
         inline=False,
     )
