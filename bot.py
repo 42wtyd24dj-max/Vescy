@@ -1,4 +1,3 @@
-"""
 Bot de Discord - Feedback com recompensa por botão
 
 Funcionalidade:
